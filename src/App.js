@@ -7,12 +7,12 @@ import {
 import {
   LayoutDashboard, Building2, Database, Layers, BarChart2, Award,
   FileText, Plus, Trash2, Pencil, X, ChevronRight, Sparkles, Cpu,
-  CheckCircle, AlertTriangle, Info, Leaf, Zap, Droplets, Globe,
-  TrendingDown, Search, Filter, Download, FlaskConical,
+  CheckCircle, AlertTriangle, Info, Leaf, Zap, Globe,
+  Search, Download, FlaskConical,
 } from 'lucide-react';
 import {
-  MATERIALS, IMPACT_CATEGORIES, LIFECYCLE_MODULES, BUILDING_TYPES,
-  ELEMENT_CATEGORIES, BREEAM_THRESHOLDS, LEED_MR_CREDITS, SAMPLE_PROJECT,
+  MATERIALS, IMPACT_CATEGORIES, BUILDING_TYPES,
+  ELEMENT_CATEGORIES, BREEAM_THRESHOLDS, SAMPLE_PROJECT,
 } from './data/materials';
 
 // ─── Gemini API ──────────────────────────────────────────────────────────────
@@ -395,16 +395,6 @@ const BibliotecaView = () => {
     (search === '' || m.name.toLowerCase().includes(search.toLowerCase()) || m.description.toLowerCase().includes(search.toLowerCase()))
   );
 
-  const radarData = selected
-    ? IMPACT_CATEGORIES.map(cat => {
-        const a1a3 = selected.impacts[cat.id]?.A1A3 ?? 0;
-        return { label: cat.label, value: a1a3, unit: cat.unit };
-      })
-    : [];
-
-  // Normalize radar to 0-100 scale
-  const radarMax = Math.max(...radarData.map(d => Math.abs(d.value)), 1);
-  const normalizedRadar = radarData.map(d => ({ ...d, norm: Math.max(0, (d.value / radarMax) * 100) }));
 
   const moduleBarData = selected
     ? MODULE_IDS.map(mod => ({
@@ -648,11 +638,6 @@ const ModeloView = ({ elements, onAdd, onEdit, onDelete }) => {
     const mat = MATERIALS.find(m => m.id === el.materialId);
     return s + MODULE_IDS.reduce((ss, mod) => ss + (mat?.impacts?.gwp?.[mod] ?? 0) * el.quantity, 0);
   }, 0);
-
-  const categoryCounts = ELEMENT_CATEGORIES.reduce((acc, cat) => {
-    acc[cat] = elements.filter(e => e.category === cat).length;
-    return acc;
-  }, {});
 
   return (
     <div>
