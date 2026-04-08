@@ -15,16 +15,13 @@ import {
   ELEMENT_CATEGORIES, BREEAM_THRESHOLDS, SAMPLE_PROJECT,
 } from './data/materials';
 
-// ─── Gemini API ──────────────────────────────────────────────────────────────
+// ─── Gemini API (via backend proxy) ──────────────────────────────────────────
 const callGeminiAPI = async (prompt, retries = 3, delay = 1000) => {
-  const apiKey = '';
-  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
-  const payload = { contents: [{ role: 'user', parts: [{ text: prompt }] }] };
   try {
-    const res = await fetch(apiUrl, {
+    const res = await fetch('/api/gemini', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ prompt }),
     });
     if (!res.ok) {
       if (res.status === 429 && retries > 0) {
@@ -34,8 +31,7 @@ const callGeminiAPI = async (prompt, retries = 3, delay = 1000) => {
       throw new Error(`API ${res.status}: ${res.statusText}`);
     }
     const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    return text || 'Error: respuesta vacía de la IA.';
+    return data.text || 'Error: respuesta vacía de la IA.';
   } catch (err) {
     if (retries > 0) {
       await new Promise(r => setTimeout(r, delay));
