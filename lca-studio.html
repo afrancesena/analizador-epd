@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LCA Studio — Análisis de Ciclo de Vida</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f8fafc; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+    .spin { animation: _spin 1s linear infinite; }
+    @keyframes _spin { to { transform: rotate(360deg); } }
+    .prose h1 { font-size: 1.25rem; font-weight: 700; color: #111827; margin: 1.5rem 0 0.5rem; }
+    .prose h2 { font-size: 1.1rem; font-weight: 700; color: #1f2937; margin: 1.2rem 0 0.4rem; border-bottom: 1px solid #e5e7eb; padding-bottom: 4px; }
+    .prose h3 { font-size: 1rem; font-weight: 700; color: #374151; margin: 1rem 0 0.3rem; }
+    .prose li { margin-left: 1.5rem; list-style-disc; color: #374151; }
+    .prose strong { font-weight: 700; }
+    .prose p { margin: 0.4rem 0; line-height: 1.6; color: #374151; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+
+const { useState, useMemo, useCallback, useEffect } = React;
+const {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
+  ResponsiveContainer, PieChart, Pie, Cell,
+  RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
+} = Recharts;
+
+// ─── Icons ────────────────────────────────────────────────────────────────────
+const PATHS = {
+  dashboard:  ['M3 3h7v7H3z','M14 3h7v7h-7z','M14 14h7v7h-7z','M3 14h7v7H3z'],
+  building:   ['M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z','M9 22V12h6v10'],
+  database:   ['M12 2a8 2 0 1 0 0 4 8 2 0 0 0 0-4z','M4 6v4a8 2 0 0 0 16 0V6','M4 14v4a8 2 0 0 0 16 0v-4'],
+  layers:     ['M12 2 2 7l10 5 10-5z','M2 17l10 5 10-5','M2 12l10 5 10-5'],
+  barchart:   ['M18 20V10','M12 20V4','M6 20v-6'],
+  award:      ['M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14z','M8.21 13.89L7 23l5-3 5 3-1.21-9.12'],
+  file:       ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z','M14 2v6h6','M16 13H8','M16 17H8','M10 9H8'],
+  plus:       ['M12 5v14','M5 12h14'],
+  trash:      ['M3 6h18','M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6','M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2','M10 11v6','M14 11v6'],
+  pencil:     ['M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7','M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z'],
+  x:          ['M18 6 6 18','M6 6l12 12'],
+  chevron:    ['M9 18l6-6-6-6'],
+  sparkles:   ['M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z','M19 9l.75 2.25L22 12l-2.25.75L19 15l-.75-2.25L16 12l2.25-.75z','M5 14l.75 2.25L8 17l-2.25.75L5 20l-.75-2.25L2 17l2.25-.75z'],
+  cpu:        ['M9 3H5a2 2 0 0 0-2 2v4','M9 3h10a2 2 0 0 1 2 2v4','M9 3v18','M15 3v18','M3 9h18','M3 15h18','M5 21h4','M15 21h4'],
+  check:      ['M22 11.08V12a10 10 0 1 1-5.93-9.14','M22 4 12 14.01l-3-3'],
+  warning:    ['M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z','M12 9v4','M12 17h.01'],
+  info:       ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z','M12 8h.01','M12 12v4'],
+  leaf:       ['M2 22c1-4 4-8 8-12 4-4 10-7 12-8-1 2-4 8-8 12-4 4-10 7-12 8z'],
+  zap:        ['M13 2 3 14h9l-1 8 10-12h-9z'],
+  globe:      ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z','M2 12h20','M12 2c3 3 5 6 5 10s-2 7-5 10','M12 2c-3 3-5 6-5 10s2 7 5 10'],
+  search:     ['M21 21l-4.35-4.35','M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z'],
+  download:   ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4','M7 10l5 5 5-5','M12 15V3'],
+  flask:      ['M10 2v7L4 20h16L14 9V2','M8.5 2h7'],
+  key:        ['M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4'],
+  settings:   ['M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16z','M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'],
+};
+
+const Ic = ({ n, size = 16, className = '', style }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+    className={className} style={style}>
+    {(PATHS[n] || []).map((d, i) => <path key={i} d={d} />)}
+  </svg>
+);
+
+// ─── Gemini API (direct browser call) ─────────────────────────────────────────
+const callGemini = async (prompt, apiKey, retries = 3, delay = 1000) => {
+  if (!apiKey) return 'Error: configura tu API Key de Gemini en los ajustes (⚙️ en la barra lateral).';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }] }),
+    });
+    if (!res.ok) {
+      if (res.status === 429 && retries > 0) { await new Promise(r => setTimeout(r, delay)); return callGemini(prompt, apiKey, retries - 1, delay * 2); }
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || `HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    return data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Sin respuesta.';
+  } catch (err) {
+    if (retries > 0) { await new Promise(r => setTimeout(r, delay)); return callGemini(prompt, apiKey, retries - 1, delay * 2); }
+    return `Error: ${err.message}`;
+  }
+};
+
+// ─── Data ─────────────────────────────────────────────────────────────────────
+const IMPACT_CATS = [
+  { id: 'gwp',  label: 'GWP',  name: 'Calentamiento Global',         unit: 'kg CO₂-eq',    color: '#ef4444' },
+  { id: 'odp',  label: 'ODP',  name: 'Agotamiento de Ozono',         unit: 'kg CFC-11-eq', color: '#f97316' },
+  { id: 'ap',   label: 'AP',   name: 'Acidificación',                unit: 'kg SO₂-eq',    color: '#eab308' },
+  { id: 'ep',   label: 'EP',   name: 'Eutrofización',                unit: 'kg PO₄-eq',    color: '#84cc16' },
+  { id: 'pocp', label: 'POCP', name: 'Ozono Fotoquímico',            unit: 'kg NMVOC-eq',  color: '#22c55e' },
+  { id: 'adpe', label: 'ADPe', name: 'Recursos Abióticos (elem.)',   unit: 'kg Sb-eq',     color: '#06b6d4' },
+  { id: 'adpf', label: 'ADPf', name: 'Recursos Abióticos (fósil)',   unit: 'MJ',           color: '#8b5cf6' },
+];
+
+const MODS = ['A1A3','A4','A5','B2B5','C3C4','D'];
+const MOD_LABELS = { A1A3:'A1-A3 Fabricación', A4:'A4 Transporte', A5:'A5 Instalación', B2B5:'B Mantenimiento', C3C4:'C Fin de vida', D:'D Más allá' };
+const MOD_COLORS = { A1A3:'#3b82f6', A4:'#60a5fa', A5:'#93c5fd', B2B5:'#f59e0b', C3C4:'#ef4444', D:'#10b981' };
+
+const BUILDING_TYPES = [
+  { id:'residential', name:'Residencial',  b:{ outstanding:150, target2030:250, target2025:350, baseline:600  } },
+  { id:'office',      name:'Oficinas',     b:{ outstanding:200, target2030:350, target2025:500, baseline:750  } },
+  { id:'education',   name:'Educacional',  b:{ outstanding:175, target2030:300, target2025:430, baseline:650  } },
+  { id:'healthcare',  name:'Sanitario',    b:{ outstanding:250, target2030:400, target2025:550, baseline:850  } },
+  { id:'retail',      name:'Comercial',    b:{ outstanding:200, target2030:360, target2025:500, baseline:780  } },
+  { id:'industrial',  name:'Industrial',   b:{ outstanding:150, target2030:280, target2025:400, baseline:620  } },
+];
+
+const ELEMENT_CATS = ['Cimentación','Estructura','Cerramientos verticales','Cubiertas','Particiones interiores','Revestimientos y acabados','Carpintería','Instalaciones'];
+const MAT_COLORS = ['#3b82f6','#ef4444','#10b981','#f59e0b','#8b5cf6','#06b6d4','#ec4899','#84cc16','#f97316','#14b8a6','#a855f7','#eab308','#6366f1'];
+
+const BREEAM_T = [
+  { level:'Outstanding', min:85, color:'#059669', bg:'#d1fae5' },
+  { level:'Excellent',   min:70, color:'#10b981', bg:'#ecfdf5' },
+  { level:'Very Good',   min:55, color:'#3b82f6', bg:'#eff6ff' },
+  { level:'Good',        min:45, color:'#f59e0b', bg:'#fffbeb' },
+  { level:'Pass',        min:30, color:'#ef4444', bg:'#fef2f2' },
+  { level:'Sin clasif.', min:0,  color:'#6b7280', bg:'#f9fafb' },
+];
+
+const MATERIALS = [
+  { id:'concrete_c30',    name:'Hormigón C30/37',               cat:'Estructura',   unit:'m³',  desc:'Hormigón estructural C30/37. Cimentaciones, forjados y muros.',      color:'#94a3b8', epd:'EPD-IBU-ECO-2022-001',
+    impacts:{ gwp:{A1A3:310,A4:8.2,A5:3.5,B2B5:0,C3C4:8.5,D:-12}, odp:{A1A3:1.8e-6,A4:2e-8,A5:1e-8,B2B5:0,C3C4:2e-8,D:0}, ap:{A1A3:.42,A4:.022,A5:.01,B2B5:0,C3C4:.025,D:-.015}, ep:{A1A3:.082,A4:.004,A5:.002,B2B5:0,C3C4:.005,D:-.003}, pocp:{A1A3:.118,A4:.012,A5:.005,B2B5:0,C3C4:.01,D:-.006}, adpe:{A1A3:2.1e-4,A4:5e-6,A5:3e-6,B2B5:0,C3C4:6e-6,D:-1e-5}, adpf:{A1A3:1850,A4:105,A5:48,B2B5:0,C3C4:55,D:-85} } },
+  { id:'steel_rebar',     name:'Acero Corrugado B500SD',         cat:'Estructura',   unit:'kg',  desc:'Acero corrugado laminado en caliente B500SD para armadura.',          color:'#64748b', epd:'EPD-WORLDSTEEL-2023-001',
+    impacts:{ gwp:{A1A3:.780,A4:.018,A5:.005,B2B5:0,C3C4:.008,D:-.280}, odp:{A1A3:4.5e-8,A4:5e-10,A5:2e-10,B2B5:0,C3C4:2e-10,D:-1e-9}, ap:{A1A3:3.2e-3,A4:5e-5,A5:2e-5,B2B5:0,C3C4:2e-5,D:-1.1e-3}, ep:{A1A3:6.5e-4,A4:1e-5,A5:4e-6,B2B5:0,C3C4:4e-6,D:-2.3e-4}, pocp:{A1A3:9.8e-4,A4:1.5e-5,A5:5e-6,B2B5:0,C3C4:5e-6,D:-3.4e-4}, adpe:{A1A3:1.8e-6,A4:5e-8,A5:2e-8,B2B5:0,C3C4:2e-8,D:-6e-7}, adpf:{A1A3:8.9,A4:.22,A5:.06,B2B5:0,C3C4:.05,D:-3.1} } },
+  { id:'structural_steel',name:'Acero Estructural S355',          cat:'Estructura',   unit:'kg',  desc:'Perfil laminado en caliente S355 para estructura metálica.',          color:'#475569', epd:'EPD-IBU-STL-2023-002',
+    impacts:{ gwp:{A1A3:1.85,A4:.025,A5:.008,B2B5:0,C3C4:.012,D:-.52}, odp:{A1A3:9.2e-8,A4:6e-10,A5:2e-10,B2B5:0,C3C4:3e-10,D:-2e-9}, ap:{A1A3:8.5e-3,A4:7e-5,A5:2e-5,B2B5:0,C3C4:3e-5,D:-2.4e-3}, ep:{A1A3:2.1e-3,A4:1.4e-5,A5:5e-6,B2B5:0,C3C4:5e-6,D:-5.9e-4}, pocp:{A1A3:2.85e-3,A4:2e-5,A5:7e-6,B2B5:0,C3C4:7e-6,D:-8e-4}, adpe:{A1A3:4.2e-6,A4:7e-8,A5:2e-8,B2B5:0,C3C4:3e-8,D:-1.2e-6}, adpf:{A1A3:24,A4:.32,A5:.10,B2B5:0,C3C4:.08,D:-6.72} } },
+  { id:'glulam',          name:'Madera Laminada GL24h',           cat:'Estructura',   unit:'m³',  desc:'Madera laminada encolada de abeto GL24h. Incluye carbono biogénico.',  color:'#92400e', epd:'EPD-PEFC-GLU-2022-001',
+    impacts:{ gwp:{A1A3:-680,A4:12.5,A5:4.2,B2B5:8.5,C3C4:12,D:-42}, odp:{A1A3:2.8e-7,A4:3e-8,A5:1e-8,B2B5:2e-8,C3C4:3e-8,D:-1e-8}, ap:{A1A3:1.80,A4:.035,A5:.012,B2B5:.025,C3C4:.030,D:-.12}, ep:{A1A3:.42,A4:.007,A5:.002,B2B5:.005,C3C4:.006,D:-.025}, pocp:{A1A3:.55,A4:.018,A5:.006,B2B5:.012,C3C4:.015,D:-.038}, adpe:{A1A3:2.8e-4,A4:3.5e-5,A5:1e-5,B2B5:2e-5,C3C4:2.5e-5,D:-8e-5}, adpf:{A1A3:820,A4:160,A5:54,B2B5:110,C3C4:98,D:-5800} } },
+  { id:'precast_hollow',  name:'Forjado Alveolar Pretensado',    cat:'Estructura',   unit:'m²',  desc:'Placa alveolar de hormigón pretensado 200mm. ~395 kg/m².',             color:'#9ca3af', epd:'EPD-ANAFRIC-2022-001',
+    impacts:{ gwp:{A1A3:90,A4:5.8,A5:2,B2B5:0,C3C4:5.5,D:-8}, odp:{A1A3:5.2e-7,A4:1.5e-8,A5:5e-9,B2B5:0,C3C4:1.5e-8,D:0}, ap:{A1A3:.12,A4:.016,A5:.006,B2B5:0,C3C4:.015,D:-.010}, ep:{A1A3:.022,A4:.003,A5:.001,B2B5:0,C3C4:.003,D:-.002}, pocp:{A1A3:.032,A4:.008,A5:.003,B2B5:0,C3C4:.007,D:-.004}, adpe:{A1A3:5.5e-5,A4:1.6e-5,A5:5e-6,B2B5:0,C3C4:1.5e-5,D:-2e-5}, adpf:{A1A3:520,A4:74,A5:26,B2B5:0,C3C4:36,D:-52} } },
+  { id:'brick_facing',    name:'Ladrillo Cara Vista 115mm',       cat:'Cerramientos', unit:'m²',  desc:'Fábrica de ladrillo cerámico cara vista 115mm, incluye mortero.',     color:'#b45309', epd:'EPD-HISPALYT-2021-001',
+    impacts:{ gwp:{A1A3:65,A4:2.5,A5:1.2,B2B5:0,C3C4:1.8,D:0}, odp:{A1A3:3.8e-7,A4:6e-9,A5:3e-9,B2B5:0,C3C4:4e-9,D:0}, ap:{A1A3:.28,A4:.007,A5:.003,B2B5:0,C3C4:.005,D:0}, ep:{A1A3:.055,A4:.001,A5:.001,B2B5:0,C3C4:.001,D:0}, pocp:{A1A3:.075,A4:.004,A5:.002,B2B5:0,C3C4:.002,D:0}, adpe:{A1A3:8.5e-5,A4:7e-6,A5:3e-6,B2B5:0,C3C4:4e-6,D:0}, adpf:{A1A3:490,A4:32,A5:15,B2B5:0,C3C4:12,D:0} } },
+  { id:'aac_block',       name:'Bloque Hormigón Celular AAC 200', cat:'Cerramientos', unit:'m²',  desc:'Bloque de hormigón celular autoclavado 200mm. λ=0,10 W/mK.',          color:'#e2e8f0', epd:'EPD-XELLA-2023-001',
+    impacts:{ gwp:{A1A3:25,A4:1.8,A5:.8,B2B5:0,C3C4:1.2,D:0}, odp:{A1A3:1.5e-7,A4:4.5e-9,A5:2e-9,B2B5:0,C3C4:3e-9,D:0}, ap:{A1A3:.085,A4:.005,A5:.002,B2B5:0,C3C4:.003,D:0}, ep:{A1A3:.018,A4:.001,A5:.0004,B2B5:0,C3C4:.001,D:0}, pocp:{A1A3:.025,A4:.003,A5:.001,B2B5:0,C3C4:.001,D:0}, adpe:{A1A3:3.2e-5,A4:5e-6,A5:2e-6,B2B5:0,C3C4:2.5e-6,D:0}, adpf:{A1A3:175,A4:23,A5:10,B2B5:0,C3C4:8,D:0} } },
+  { id:'eps_insulation',  name:'Aislamiento EPS 100mm',           cat:'Cerramientos', unit:'m²',  desc:'Panel de poliestireno expandido EPS 100mm, ρ=20kg/m³. λ=0,036 W/mK.', color:'#fef3c7', epd:'EPD-ANAPE-2022-001',
+    impacts:{ gwp:{A1A3:6.58,A4:.12,A5:.08,B2B5:0,C3C4:6.85,D:-.52}, odp:{A1A3:6.2e-8,A4:3e-10,A5:1e-10,B2B5:0,C3C4:8e-9,D:-5e-10}, ap:{A1A3:.018,A4:3.4e-4,A5:1e-4,B2B5:0,C3C4:.012,D:-1.2e-3}, ep:{A1A3:.004,A4:6.5e-5,A5:2.5e-5,B2B5:0,C3C4:.002,D:-2.4e-4}, pocp:{A1A3:.006,A4:1e-4,A5:4e-5,B2B5:0,C3C4:.004,D:-3.5e-4}, adpe:{A1A3:5.5e-6,A4:3.5e-7,A5:1e-7,B2B5:0,C3C4:1.2e-6,D:-6e-7}, adpf:{A1A3:171.4,A4:1.55,A5:1.05,B2B5:0,C3C4:15.2,D:-7.5} } },
+  { id:'mineral_wool',    name:'Lana de Roca 100mm',              cat:'Cerramientos', unit:'m²',  desc:'Panel de lana de roca 100mm, ρ=45kg/m³. λ=0,035 W/mK. Clase A1.',    color:'#fcd34d', epd:'EPD-ROCKWOOL-2023-001',
+    impacts:{ gwp:{A1A3:5.76,A4:.25,A5:.15,B2B5:0,C3C4:.28,D:0}, odp:{A1A3:3.5e-8,A4:6e-10,A5:2e-10,B2B5:0,C3C4:3e-10,D:0}, ap:{A1A3:.027,A4:7e-4,A5:2.5e-4,B2B5:0,C3C4:.001,D:0}, ep:{A1A3:.0054,A4:1.4e-4,A5:5e-5,B2B5:0,C3C4:2e-4,D:0}, pocp:{A1A3:.0075,A4:2e-4,A5:8e-5,B2B5:0,C3C4:2.5e-4,D:0}, adpe:{A1A3:8.5e-6,A4:7e-7,A5:2.5e-7,B2B5:0,C3C4:5e-7,D:0}, adpf:{A1A3:74.7,A4:3.2,A5:2,B2B5:0,C3C4:1.95,D:0} } },
+  { id:'ceramic_floor',   name:'Pavimento Cerámico Porcelánico',  cat:'Acabados',     unit:'m²',  desc:'Baldosa cerámica de gres porcelánico 60×60cm, espesor 10mm.',         color:'#d97706', epd:'EPD-ASCER-2023-001',
+    impacts:{ gwp:{A1A3:12,A4:.65,A5:.55,B2B5:0,C3C4:.55,D:0}, odp:{A1A3:7.2e-8,A4:1.7e-9,A5:1.4e-9,B2B5:0,C3C4:1.4e-9,D:0}, ap:{A1A3:.038,A4:.0018,A5:.0015,B2B5:0,C3C4:.0015,D:0}, ep:{A1A3:.008,A4:3.5e-4,A5:3e-4,B2B5:0,C3C4:3e-4,D:0}, pocp:{A1A3:.010,A4:5e-4,A5:4e-4,B2B5:0,C3C4:4e-4,D:0}, adpe:{A1A3:1.8e-5,A4:1.8e-6,A5:1.5e-6,B2B5:0,C3C4:1.5e-6,D:0}, adpf:{A1A3:128,A4:8.3,A5:7.2,B2B5:0,C3C4:3.6,D:0} } },
+  { id:'gypsum_board',    name:'Placa de Yeso Laminado 12,5mm',   cat:'Acabados',     unit:'m²',  desc:'Placa de yeso laminado estándar 12,5mm. Tabiquería en seco.',         color:'#f1f5f9', epd:'EPD-KNAUF-2022-001',
+    impacts:{ gwp:{A1A3:3.20,A4:.18,A5:.12,B2B5:0,C3C4:.38,D:0}, odp:{A1A3:1.9e-8,A4:4.5e-10,A5:3e-10,B2B5:0,C3C4:9e-10,D:0}, ap:{A1A3:.012,A4:5e-4,A5:3.5e-4,B2B5:0,C3C4:.0014,D:0}, ep:{A1A3:.0028,A4:1e-4,A5:7e-5,B2B5:0,C3C4:3e-4,D:0}, pocp:{A1A3:.0038,A4:1.5e-4,A5:1e-4,B2B5:0,C3C4:4e-4,D:0}, adpe:{A1A3:4.8e-6,A4:5e-7,A5:3.5e-7,B2B5:0,C3C4:8.5e-7,D:0}, adpf:{A1A3:35,A4:2.3,A5:1.6,B2B5:0,C3C4:2.6,D:0} } },
+  { id:'bitumen_membrane',name:'Lámina Bituminosa LBM-40',         cat:'Cubiertas',    unit:'m²',  desc:'Lámina bituminosa modificada APP/SBS 4kg/m². Cubiertas planas.',      color:'#1e293b', epd:'EPD-CHOVA-2022-001',
+    impacts:{ gwp:{A1A3:4.80,A4:.22,A5:.18,B2B5:4.85,C3C4:2.10,D:-.45}, odp:{A1A3:3.8e-8,A4:5.5e-10,A5:4e-10,B2B5:4e-8,C3C4:2e-9,D:-5e-10}, ap:{A1A3:.016,A4:6e-4,A5:5e-4,B2B5:.016,C3C4:.007,D:-1.5e-3}, ep:{A1A3:.0038,A4:1.2e-4,A5:1e-4,B2B5:.004,C3C4:.0014,D:-3.5e-4}, pocp:{A1A3:.005,A4:1.8e-4,A5:1.5e-4,B2B5:.005,C3C4:.0018,D:-4.5e-4}, adpe:{A1A3:7.2e-6,A4:6e-7,A5:5e-7,B2B5:7.2e-6,C3C4:3.2e-6,D:-8.5e-7}, adpf:{A1A3:65,A4:2.8,A5:2.3,B2B5:65,C3C4:28,D:-6.2} } },
+  { id:'aluminum_cladding',name:'Chapa de Aluminio Lacado 2mm',   cat:'Cubiertas',    unit:'m²',  desc:'Chapa de aluminio lacado 2mm (EN AW-1050A). Fachadas ventiladas.',   color:'#cbd5e1', epd:'EPD-EAA-2023-001',
+    impacts:{ gwp:{A1A3:44.5,A4:.55,A5:.28,B2B5:0,C3C4:.32,D:-31.2}, odp:{A1A3:4.8e-7,A4:1.4e-9,A5:7e-10,B2B5:0,C3C4:8e-10,D:-1.1e-8}, ap:{A1A3:.225,A4:1.5e-3,A5:8e-4,B2B5:0,C3C4:9e-4,D:-.162}, ep:{A1A3:.048,A4:3e-4,A5:1.5e-4,B2B5:0,C3C4:1.6e-4,D:-.032}, pocp:{A1A3:.065,A4:4.5e-4,A5:2.5e-4,B2B5:0,C3C4:2.8e-4,D:-.044}, adpe:{A1A3:2.2e-4,A4:1.5e-6,A5:8e-7,B2B5:0,C3C4:9e-7,D:-6.3e-5}, adpf:{A1A3:835,A4:7.1,A5:3.6,B2B5:0,C3C4:4.1,D:-588} } },
+];
+
+const SAMPLE = {
+  project:{ name:'Edificio Residencial Europan', type:'residential', area:3200, lifespan:60, location:'Madrid, España', stories:8 },
+  elements:[
+    { id:'sp1', name:'Losa cimentación HA-30',      cat:'Cimentación',            matId:'concrete_c30',      qty:420,   unit:'m³' },
+    { id:'sp2', name:'Armadura cimentación',         cat:'Cimentación',            matId:'steel_rebar',       qty:38000, unit:'kg' },
+    { id:'sp3', name:'Forjados alveolares',           cat:'Estructura',             matId:'precast_hollow',    qty:3500,  unit:'m²' },
+    { id:'sp4', name:'Pilares y vigas HA-30',         cat:'Estructura',             matId:'concrete_c30',      qty:280,   unit:'m³' },
+    { id:'sp5', name:'Armado estructura vertical',    cat:'Estructura',             matId:'steel_rebar',       qty:28000, unit:'kg' },
+    { id:'sp6', name:'Cerramiento ladrillo cara vista',cat:'Cerramientos verticales',matId:'brick_facing',     qty:2800,  unit:'m²' },
+    { id:'sp7', name:'Trasdosado aislante EPS',       cat:'Cerramientos verticales',matId:'eps_insulation',    qty:2800,  unit:'m²' },
+    { id:'sp8', name:'Tabiques bloques AAC',           cat:'Particiones interiores', matId:'aac_block',         qty:1800,  unit:'m²' },
+    { id:'sp9', name:'Cubierta plana LBM',             cat:'Cubiertas',              matId:'bitumen_membrane',  qty:420,   unit:'m²' },
+    { id:'sp10',name:'Aislamiento cubierta lana roca', cat:'Cubiertas',              matId:'mineral_wool',      qty:420,   unit:'m²' },
+    { id:'sp11',name:'Pavimento porcelánico',           cat:'Revestimientos y acabados',matId:'ceramic_floor', qty:2900,  unit:'m²' },
+    { id:'sp12',name:'Trasdosados interiores PYL',     cat:'Revestimientos y acabados',matId:'gypsum_board',   qty:4200,  unit:'m²' },
+  ],
+};
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+const fmt = (v, d = 1) => {
+  if (v === null || v === undefined) return '—';
+  if (Math.abs(v) < 0.0001 && v !== 0) return v.toExponential(2);
+  if (Math.abs(v) >= 1e6) return (v/1e6).toFixed(1)+' M';
+  if (Math.abs(v) >= 10000) return (v/1000).toFixed(1)+' k';
+  return Number(v).toLocaleString('es-ES', { maximumFractionDigits: d, minimumFractionDigits: 0 });
+};
+
+const renderMd = (text) => {
+  if (!text) return '';
+  return text
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/^(\d+)\. (.+)$/gm, '<li>$2</li>')
+    .replace(/\n\n/g, '<p></p>');
+};
+
+// ─── UI Primitives ─────────────────────────────────────────────────────────────
+const Card = ({ children, className = '' }) => (
+  <div className={`bg-white rounded-xl border border-gray-200 shadow-sm ${className}`}>{children}</div>
+);
+const Badge = ({ children, color = 'gray' }) => {
+  const c = { green:'bg-emerald-100 text-emerald-700', amber:'bg-amber-100 text-amber-700', red:'bg-red-100 text-red-700', blue:'bg-blue-100 text-blue-700', gray:'bg-gray-100 text-gray-600', purple:'bg-purple-100 text-purple-700' };
+  return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${c[color]||c.gray}`}>{children}</span>;
+};
+const KpiCard = ({ icon, label, value, unit, sub, color = 'blue' }) => {
+  const bg = { blue:'bg-blue-50 text-blue-600', green:'bg-emerald-50 text-emerald-600', amber:'bg-amber-50 text-amber-600', red:'bg-red-50 text-red-600' };
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-sm text-gray-500 font-medium">{label}</p>
+          <p className="text-2xl font-bold text-gray-900 mt-1">{value}</p>
+          {unit && <p className="text-xs text-gray-400 mt-0.5">{unit}</p>}
+          {sub && <p className="text-xs text-gray-500 mt-1">{sub}</p>}
+        </div>
+        <div className={`p-2.5 rounded-lg ${bg[color]}`}>
+          <Ic n={icon} size={18} />
+        </div>
+      </div>
+    </Card>
+  );
+};
+const SectionHeader = ({ title, subtitle, action }) => (
+  <div className="flex items-start justify-between mb-5">
+    <div>
+      <h2 className="text-xl font-bold text-gray-900">{title}</h2>
+      {subtitle && <p className="text-sm text-gray-500 mt-0.5">{subtitle}</p>}
+    </div>
+    {action}
+  </div>
+);
+const EmptyState = ({ icon, title, subtitle, action }) => (
+  <div className="flex flex-col items-center justify-center py-16 text-center">
+    <div className="w-14 h-14 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+      <Ic n={icon} size={26} className="text-gray-400" />
+    </div>
+    <h3 className="text-base font-semibold text-gray-700">{title}</h3>
+    {subtitle && <p className="text-sm text-gray-500 mt-1 max-w-sm">{subtitle}</p>}
+    {action && <div className="mt-4">{action}</div>}
+  </div>
+);
+
+// ─── Settings Modal ──────────────────────────────────────────────────────────
+const SettingsModal = ({ apiKey, onSave, onClose }) => {
+  const [val, setVal] = useState(apiKey || '');
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+      <Card className="w-full max-w-md p-6">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Ic n="key" size={18} className="text-emerald-600" />
+            <h3 className="text-lg font-bold text-gray-900">Configurar API Key de Gemini</h3>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><Ic n="x" size={18} /></button>
+        </div>
+        <p className="text-sm text-gray-500 mb-4">
+          Para usar el Informe IA necesitas una API Key gratuita de Google Gemini.{' '}
+          <span className="text-blue-600 font-medium">Obtenla en aistudio.google.com</span>. Se guarda solo en tu navegador.
+        </p>
+        <input
+          type="password"
+          value={val}
+          onChange={e => setVal(e.target.value)}
+          placeholder="AIza..."
+          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none mb-4 font-mono"
+        />
+        <div className="flex gap-3">
+          <button onClick={() => onSave(val.trim())} className="flex-1 py-2 bg-emerald-600 text-white rounded-lg text-sm font-semibold hover:bg-emerald-700">
+            Guardar
+          </button>
+          <button onClick={onClose} className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-600 hover:bg-gray-50">
+            Cancelar
+          </button>
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+// ─── Add/Edit Element Modal ───────────────────────────────────────────────────
+const ElementModal = ({ el, onSave, onClose }) => {
+  const [form, setForm] = useState(el || { name:'', cat:ELEMENT_CATS[0], matId:MATERIALS[0].id, qty:1 });
+  const mat = MATERIALS.find(m => m.id === form.matId);
+  const up = (k,v) => setForm(f => ({...f, [k]:v}));
+  const save = () => {
+    if (!form.name.trim() || form.qty <= 0) return;
+    onSave({ ...form, id: form.id || (Date.now().toString(36)+Math.random().toString(36).slice(2)), unit: mat?.unit || 'ud' });
+  };
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+      <Card className="w-full max-w-lg p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-gray-900">{el ? 'Editar Elemento' : 'Añadir Elemento Constructivo'}</h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><Ic n="x" size={18} /></button>
+        </div>
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
+            <input type="text" value={form.name} onChange={e => up('name', e.target.value)} placeholder="Ej: Losa de cimentación HA-30"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Categoría</label>
+              <select value={form.cat} onChange={e => up('cat', e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                {ELEMENT_CATS.map(c => <option key={c}>{c}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Material (EPD)</label>
+              <select value={form.matId} onChange={e => up('matId', e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                {['Estructura','Cerramientos','Acabados','Cubiertas'].map(cat => (
+                  <optgroup key={cat} label={cat}>
+                    {MATERIALS.filter(m => m.cat === cat).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Cantidad</label>
+              <input type="number" min="0.001" step="0.01" value={form.qty} onChange={e => up('qty', Number(e.target.value))}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Unidad</label>
+              <input type="text" value={mat?.unit || ''} readOnly className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-400 cursor-not-allowed" />
+            </div>
+          </div>
+          {mat && (
+            <div className="bg-emerald-50 rounded-lg p-3 text-sm">
+              <p className="text-gray-500 text-xs">{mat.desc}</p>
+              <p className="mt-1 font-medium text-emerald-700">
+                GWP A1-A3: {fmt(mat.impacts.gwp.A1A3, 2)} kg CO₂-eq/{mat.unit} → Total: <strong>{fmt(mat.impacts.gwp.A1A3 * form.qty, 0)} kg CO₂-eq</strong>
+              </p>
+            </div>
+          )}
+        </div>
+        <div className="flex gap-3 mt-5">
+          <button onClick={save} className="flex-1 py-2 bg-emerald-600 text-white rounded-lg text-sm font-semibold hover:bg-emerald-700">{el ? 'Guardar' : 'Añadir'}</button>
+          <button onClick={onClose} className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-600 hover:bg-gray-50">Cancelar</button>
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+// ─── Views ────────────────────────────────────────────────────────────────────
+
+const DashboardView = ({ project, kpis, lcaR, elements, setView }) => {
+  const { gwpTotal, gwpPerM2, adpfTotal, benchmark } = kpis;
+  const bt = BUILDING_TYPES.find(t => t.id === project.type) || BUILDING_TYPES[0];
+  const maxScale = benchmark.baseline * 1.5;
+
+  const ribaStatus = gwpPerM2 <= benchmark.outstanding ? { l:'Outstanding', c:'green' }
+    : gwpPerM2 <= benchmark.target2030 ? { l:'Objetivo 2030 ✓', c:'green' }
+    : gwpPerM2 <= benchmark.target2025 ? { l:'Objetivo 2025 ✓', c:'amber' }
+    : gwpPerM2 <= benchmark.baseline   ? { l:'Por encima del objetivo', c:'amber' }
+    : { l:'Supera referencia', c:'red' };
+
+  const modBar = MODS.map(m => ({
+    label: MOD_LABELS[m], value: elements.reduce((s,el) => {
+      const mat = MATERIALS.find(x => x.id === el.matId);
+      return s + (mat?.impacts?.gwp?.[m] ?? 0) * el.qty;
+    }, 0), fill: MOD_COLORS[m],
+  })).filter(d => Math.abs(d.value) > 0.01);
+
+  const pie = elements.map((el, i) => {
+    const mat = MATERIALS.find(x => x.id === el.matId);
+    const v = MODS.reduce((s,m) => s+(mat?.impacts?.gwp?.[m]??0)*el.qty, 0);
+    return { name: el.name.length > 20 ? el.name.slice(0,20)+'…' : el.name, value: Math.max(0,v), fill: MAT_COLORS[i%MAT_COLORS.length] };
+  }).filter(d => d.value > 0);
+
+  const zones = [
+    { label:'Outstanding', up:benchmark.outstanding, color:'#059669' },
+    { label:'RIBA 2030',   up:benchmark.target2030,  color:'#10b981' },
+    { label:'RIBA 2025',   up:benchmark.target2025,  color:'#f59e0b' },
+    { label:'Línea base',  up:benchmark.baseline,    color:'#ef4444' },
+    { label:'',            up:maxScale,              color:'#fca5a5' },
+  ];
+
+  return (
+    <div>
+      <SectionHeader title="Dashboard de Sostenibilidad" subtitle={`${project.name} · ${bt.name} · ${project.area.toLocaleString()} m² · ${project.lifespan} años`} />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <KpiCard icon="globe"  label="GWP Total"    value={fmt(gwpTotal,0)} unit="kg CO₂-eq"    color="red"   sub={`${elements.length} elementos`} />
+        <KpiCard icon="leaf"   label="GWP por m²"   value={fmt(gwpPerM2,1)} unit="kg CO₂-eq/m²" color="green" sub={<span className={ribaStatus.c==='green'?'text-emerald-600':ribaStatus.c==='amber'?'text-amber-600':'text-red-600'}>{ribaStatus.l}</span>} />
+        <KpiCard icon="zap"    label="Energía no renov." value={fmt(adpfTotal,0)} unit="MJ (ADPf)" color="amber" sub={project.area>0?`${fmt(adpfTotal/project.area,0)} MJ/m²`:''} />
+        <KpiCard icon="flask"  label="Materiales"   value={elements.length} unit="elementos activos" color="blue" sub={`${new Set(elements.map(e=>e.matId)).size} tipos`} />
+      </div>
+
+      {/* RIBA gauge */}
+      <Card className="p-5 mb-6">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="font-semibold text-gray-800">Huella de Carbono Incorporado vs. RIBA 2030</h3>
+          <Badge color={ribaStatus.c}>{ribaStatus.l}</Badge>
+        </div>
+        <div className="relative h-8 rounded-full overflow-hidden flex mb-2">
+          {zones.map((z,i) => {
+            const prev = i===0 ? 0 : zones[i-1].up;
+            return <div key={i} style={{ width:`${((z.up-prev)/maxScale)*100}%`, backgroundColor:z.color, opacity:.25 }} />;
+          })}
+          {gwpTotal > 0 && <div className="absolute top-0 bottom-0 w-1 bg-gray-900 rounded" style={{ left:`${Math.min(98,(gwpPerM2/maxScale)*100)}%` }} />}
+        </div>
+        <div className="flex justify-between text-xs text-gray-400 mt-1">
+          <span>0 kg CO₂-eq/m²</span>
+          <span className="font-medium text-gray-600">Actual: {fmt(gwpPerM2,1)} kg CO₂-eq/m²</span>
+          <span>{fmt(maxScale,0)}</span>
+        </div>
+        <div className="flex gap-4 mt-3 flex-wrap">
+          {zones.slice(0,-1).map((z,i) => (
+            <div key={i} className="flex items-center gap-1.5">
+              <div className="w-3 h-3 rounded-sm" style={{ backgroundColor:z.color }} />
+              <span className="text-xs text-gray-600">{z.label}: ≤{z.up}</span>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card className="p-5">
+          <h3 className="font-semibold text-gray-800 mb-4">GWP por Módulo de Ciclo de Vida</h3>
+          {modBar.length > 0 ? (
+            <ResponsiveContainer width="100%" height={240}>
+              <BarChart data={modBar} layout="vertical">
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+                <XAxis type="number" tick={{ fontSize:11 }} tickFormatter={v=>fmt(v,0)} />
+                <YAxis type="category" dataKey="label" width={130} tick={{ fontSize:11 }} />
+                <Tooltip formatter={v=>[`${fmt(v,0)} kg CO₂-eq`,'GWP']} />
+                <Bar dataKey="value" radius={[0,4,4,0]}>
+                  {modBar.map((d,i) => <Cell key={i} fill={d.fill} />)}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          ) : <EmptyState icon="barchart" title="Sin datos" subtitle="Añade elementos en el Modelo de Edificio" />}
+        </Card>
+
+        <Card className="p-5">
+          <h3 className="font-semibold text-gray-800 mb-4">GWP por Elemento Constructivo</h3>
+          {pie.length > 0 ? (
+            <ResponsiveContainer width="100%" height={240}>
+              <PieChart>
+                <Pie data={pie} cx="45%" cy="50%" outerRadius={90} dataKey="value" label={({percent})=>`${(percent*100).toFixed(0)}%`} labelLine={false}>
+                  {pie.map((d,i) => <Cell key={i} fill={d.fill} />)}
+                </Pie>
+                <Tooltip formatter={v=>[`${fmt(v,0)} kg CO₂-eq`]} />
+                <Legend iconSize={10} formatter={v=><span className="text-xs">{v}</span>} />
+              </PieChart>
+            </ResponsiveContainer>
+          ) : (
+            <EmptyState icon="layers" title="Sin elementos" subtitle="Añade materiales al modelo para ver el desglose"
+              action={<button onClick={()=>setView('modelo')} className="text-sm text-blue-600 font-medium flex items-center gap-1 hover:underline">Ir al Modelo <Ic n="chevron" size={14} /></button>} />
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+const ProyectoView = ({ project, setProject, onLoadSample }) => {
+  const up = (k,v) => setProject(p => ({...p, [k]:v}));
+  const bt = BUILDING_TYPES.find(t => t.id === project.type) || BUILDING_TYPES[0];
+  return (
+    <div>
+      <SectionHeader title="Configuración del Proyecto" subtitle="Define los parámetros del edificio analizado" />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2">
+          <Card className="p-6 space-y-4">
+            <h3 className="font-semibold text-gray-800">Información del Edificio</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre del proyecto</label>
+                <input type="text" value={project.name} onChange={e=>up('name',e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de edificio</label>
+                <select value={project.type} onChange={e=>up('type',e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                  {BUILDING_TYPES.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Ubicación</label>
+                <input type="text" value={project.location} onChange={e=>up('location',e.target.value)} placeholder="Ciudad, País" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Superficie construida (m² GFA)</label>
+                <input type="number" min="1" value={project.area} onChange={e=>up('area',Number(e.target.value))} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Vida útil (años)</label>
+                <input type="number" min="1" value={project.lifespan} onChange={e=>up('lifespan',Number(e.target.value))} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Número de plantas</label>
+                <input type="number" min="1" value={project.stories} onChange={e=>up('stories',Number(e.target.value))} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+            </div>
+          </Card>
+        </div>
+        <div className="space-y-4">
+          <Card className="p-5 border-2 border-dashed border-emerald-200 bg-emerald-50">
+            <Ic n="sparkles" size={20} className="text-emerald-600 mb-2" />
+            <h3 className="font-semibold text-gray-800 mb-1">Cargar proyecto de ejemplo</h3>
+            <p className="text-sm text-gray-600 mb-4">Edificio residencial con 12 elementos para explorar todas las funcionalidades.</p>
+            <button onClick={onLoadSample} className="w-full py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">Cargar ejemplo</button>
+          </Card>
+          <Card className="p-5">
+            <h3 className="font-semibold text-gray-700 mb-3">Benchmarks ({bt.name})</h3>
+            <div className="space-y-2 text-sm">
+              {[['Outstanding',bt.b.outstanding],['RIBA 2030',bt.b.target2030],['RIBA 2025',bt.b.target2025],['Línea base',bt.b.baseline]].map(([l,v])=>(
+                <div key={l} className="flex justify-between"><span className="text-gray-500">{l}</span><span className="font-medium">≤ {v} kg CO₂/m²</span></div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const BibliotecaView = () => {
+  const [search, setSearch] = useState('');
+  const [catF, setCatF] = useState('Todos');
+  const [sel, setSel] = useState(null);
+  const cats = ['Todos', ...new Set(MATERIALS.map(m=>m.cat))];
+  const filtered = MATERIALS.filter(m =>
+    (catF==='Todos'||m.cat===catF) &&
+    (search===''||m.name.toLowerCase().includes(search.toLowerCase()))
+  );
+  const modBar = sel ? MODS.map(mod => ({ name:mod, GWP:sel.impacts.gwp?.[mod]??0, fill:MOD_COLORS[mod] })) : [];
+  return (
+    <div>
+      <SectionHeader title="Biblioteca de Materiales" subtitle="Base de datos EPD conforme a EN 15804+A2. Haz clic en un material para ver su perfil." />
+      <div className="flex flex-col sm:flex-row gap-3 mb-5">
+        <div className="relative flex-1">
+          <Ic n="search" size={14} className="absolute left-3 top-2.5 text-gray-400" />
+          <input type="text" placeholder="Buscar…" value={search} onChange={e=>setSearch(e.target.value)}
+            className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+        </div>
+        <div className="flex gap-2 overflow-x-auto">
+          {cats.map(c => (
+            <button key={c} onClick={()=>setCatF(c)}
+              className={`flex-shrink-0 px-3 py-1.5 rounded-full text-sm font-medium ${catF===c?'bg-emerald-600 text-white':'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>{c}</button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+        <div className="lg:col-span-2 space-y-2 max-h-[65vh] overflow-y-auto pr-1">
+          {filtered.map((m,i) => (
+            <button key={m.id} onClick={()=>setSel(m)}
+              className={`w-full text-left p-4 rounded-xl border transition-all ${sel?.id===m.id?'border-emerald-500 bg-emerald-50 shadow-md':'border-gray-200 bg-white hover:border-emerald-300'}`}>
+              <div className="flex items-start gap-3">
+                <div className="w-3 h-3 rounded-full mt-1.5 flex-shrink-0" style={{ backgroundColor: MAT_COLORS[i%MAT_COLORS.length] }} />
+                <div className="min-w-0">
+                  <p className="font-semibold text-gray-800 text-sm leading-tight">{m.name}</p>
+                  <div className="flex items-center gap-2 mt-1"><Badge color="gray">{m.cat}</Badge><span className="text-xs text-gray-400">/{m.unit}</span></div>
+                  <div className="mt-1.5 flex items-center gap-1">
+                    <span className="text-xs text-gray-400">GWP A1-A3:</span>
+                    <span className={`text-sm font-bold ${m.impacts.gwp.A1A3<0?'text-emerald-600':'text-red-600'}`}>{fmt(m.impacts.gwp.A1A3,2)} kg CO₂-eq/{m.unit}</span>
+                  </div>
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+        <div className="lg:col-span-3">
+          {sel ? (
+            <div className="space-y-4">
+              <Card className="p-5">
+                <div className="flex items-start justify-between mb-2">
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-900">{sel.name}</h3>
+                    <p className="text-sm text-gray-500">{sel.epd} · {sel.unit}</p>
+                  </div>
+                  <Badge color="blue">{sel.cat}</Badge>
+                </div>
+                <p className="text-sm text-gray-600">{sel.desc}</p>
+              </Card>
+              <Card className="p-5">
+                <h4 className="font-semibold text-gray-800 mb-3 text-sm">Indicadores EN 15804+A2</h4>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left py-1.5 pr-2 font-semibold text-gray-500 w-14">Cat.</th>
+                        {MODS.map(m => <th key={m} className="text-right py-1.5 px-1.5 font-semibold text-gray-500">{m}</th>)}
+                        <th className="text-right py-1.5 pl-2 font-semibold text-gray-800">Total</th>
+                        <th className="text-right py-1.5 pl-1 font-normal text-gray-400">Unidad</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {IMPACT_CATS.map(cat => {
+                        const imp = sel.impacts[cat.id] || {};
+                        const total = MODS.reduce((s,m) => s+(imp[m]||0), 0);
+                        return (
+                          <tr key={cat.id} className="border-b border-gray-50 hover:bg-gray-50">
+                            <td className="py-1.5 pr-2 font-bold" style={{color:cat.color}}>{cat.label}</td>
+                            {MODS.map(mod => <td key={mod} className={`text-right px-1.5 py-1.5 ${(imp[mod]||0)<0?'text-emerald-600':'text-gray-700'}`}>{fmt(imp[mod]||0,3)}</td>)}
+                            <td className={`text-right pl-2 py-1.5 font-semibold ${total<0?'text-emerald-600':'text-gray-900'}`}>{fmt(total,3)}</td>
+                            <td className="text-right pl-1 text-gray-400">{cat.unit}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+              <Card className="p-5">
+                <h4 className="font-semibold text-gray-800 mb-3 text-sm">GWP por módulo</h4>
+                <ResponsiveContainer width="100%" height={150}>
+                  <BarChart data={modBar}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="name" tick={{ fontSize:11 }} />
+                    <YAxis tick={{ fontSize:10 }} tickFormatter={v=>fmt(v,1)} />
+                    <Tooltip formatter={v=>[`${fmt(v,3)} kg CO₂-eq`,'GWP']} />
+                    <Bar dataKey="GWP" radius={[4,4,0,0]}>{modBar.map((d,i)=><Cell key={i} fill={d.fill}/>)}</Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </Card>
+            </div>
+          ) : (
+            <Card className="h-full flex items-center justify-center py-24">
+              <EmptyState icon="database" title="Selecciona un material" subtitle="Haz clic para ver su perfil completo de impacto ambiental" />
+            </Card>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const ModeloView = ({ elements, onAdd, onEdit, onDelete }) => {
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const save = (el) => { editing ? onEdit(el) : onAdd(el); setOpen(false); setEditing(null); };
+  const openEdit = (el) => { setEditing(el); setOpen(true); };
+  const gwpA1A3 = (el) => { const m=MATERIALS.find(x=>x.id===el.matId); return (m?.impacts?.gwp?.A1A3??0)*el.qty; };
+  const totalGwp = elements.reduce((s,el) => { const m=MATERIALS.find(x=>x.id===el.matId); return s+MODS.reduce((ss,mod)=>ss+(m?.impacts?.gwp?.[mod]??0)*el.qty,0); },0);
+  return (
+    <div>
+      <SectionHeader title="Modelo de Edificio" subtitle="Define los elementos constructivos con sus cantidades para el ACV completo"
+        action={<button onClick={()=>{setEditing(null);setOpen(true);}} className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700"><Ic n="plus" size={14} /> Añadir elemento</button>} />
+      {elements.length===0 ? (
+        <Card className="py-20">
+          <EmptyState icon="layers" title="El modelo está vacío" subtitle="Añade los elementos constructivos con sus materiales y cantidades."
+            action={<button onClick={()=>setOpen(true)} className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 text-white rounded-lg text-sm font-semibold hover:bg-emerald-700"><Ic n="plus" size={14} /> Primer elemento</button>} />
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-3">
+            <Card className="p-3 text-center"><p className="text-2xl font-bold text-gray-900">{elements.length}</p><p className="text-xs text-gray-500">Elementos</p></Card>
+            <Card className="p-3 text-center"><p className="text-2xl font-bold text-gray-900">{new Set(elements.map(e=>e.matId)).size}</p><p className="text-xs text-gray-500">Materiales</p></Card>
+            <Card className="p-3 text-center"><p className="text-lg font-bold text-red-600">{fmt(totalGwp,0)}</p><p className="text-xs text-gray-500">kg CO₂-eq total</p></Card>
+          </div>
+          <Card>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 border-b">
+                  <tr>
+                    <th className="text-left py-3 px-4 text-xs font-semibold text-gray-500 w-8">#</th>
+                    <th className="text-left py-3 px-2 text-xs font-semibold text-gray-500">Elemento</th>
+                    <th className="text-left py-3 px-2 text-xs font-semibold text-gray-500">Material</th>
+                    <th className="text-left py-3 px-2 text-xs font-semibold text-gray-500">Categoría</th>
+                    <th className="text-right py-3 px-2 text-xs font-semibold text-gray-500">Cantidad</th>
+                    <th className="text-right py-3 px-2 text-xs font-semibold text-gray-500">GWP A1-A3</th>
+                    <th className="text-right py-3 px-4 text-xs font-semibold text-gray-500">Acc.</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {elements.map((el,i) => {
+                    const mat = MATERIALS.find(x=>x.id===el.matId);
+                    const gwp = gwpA1A3(el);
+                    return (
+                      <tr key={el.id} className="hover:bg-gray-50">
+                        <td className="py-3 px-4 text-gray-400 text-xs">{i+1}</td>
+                        <td className="py-3 px-2 font-medium text-gray-800">{el.name}</td>
+                        <td className="py-3 px-2 text-gray-600 text-xs">{mat?.name||'—'}</td>
+                        <td className="py-3 px-2"><Badge color="gray">{el.cat}</Badge></td>
+                        <td className="py-3 px-2 text-right text-gray-700">{el.qty.toLocaleString()} {el.unit}</td>
+                        <td className={`py-3 px-2 text-right font-medium ${gwp<0?'text-emerald-600':'text-gray-800'}`}>{fmt(gwp,0)} kg CO₂-eq</td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex justify-end gap-1">
+                            <button onClick={()=>openEdit(el)} className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded"><Ic n="pencil" size={13} /></button>
+                            <button onClick={()=>onDelete(el.id)} className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"><Ic n="trash" size={13} /></button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot className="bg-gray-50 border-t-2">
+                  <tr>
+                    <td colSpan={5} className="py-3 px-4 text-xs font-semibold text-gray-600">TOTAL A1-A3</td>
+                    <td className="py-3 px-2 text-right font-bold text-red-700">{fmt(elements.reduce((s,el)=>s+gwpA1A3(el),0),0)} kg CO₂-eq</td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </Card>
+        </div>
+      )}
+      {open && <ElementModal el={editing} onSave={save} onClose={()=>{setOpen(false);setEditing(null);}} />}
+    </div>
+  );
+};
+
+const ResultadosView = ({ lcaR, project, elements }) => {
+  const [tab, setTab] = useState('gwp');
+  const cat = IMPACT_CATS.find(c=>c.id===tab) || IMPACT_CATS[0];
+  const catD = lcaR.byCategory[tab] || { total:0, byModule:{} };
+
+  const stacked = lcaR.byElement.map(el => {
+    const row = { name: el.name.length>16?el.name.slice(0,16)+'…':el.name };
+    MODS.forEach(m => { row[m] = el.impacts?.[tab]?.[m]??0; });
+    return row;
+  });
+  const pie = lcaR.byElement.map((el,i) => {
+    const v = MODS.reduce((s,m)=>s+(el.impacts?.[tab]?.[m]??0),0);
+    return { name:el.name.length>18?el.name.slice(0,18)+'…':el.name, value:Math.abs(v), fill:MAT_COLORS[i%MAT_COLORS.length] };
+  }).filter(d=>d.value>0);
+
+  const radar = IMPACT_CATS.map(c => {
+    const v = Math.abs(lcaR.byCategory[c.id]?.byModule?.A1A3??0);
+    return { label:c.label, value:v };
+  });
+  const rmax = Math.max(...radar.map(d=>d.value),1);
+  const radarN = radar.map(d=>({...d, pct:(d.value/rmax)*100}));
+
+  const totalRow = { label:'Total ciclo de vida' };
+  IMPACT_CATS.forEach(c => { totalRow[c.id] = lcaR.byCategory[c.id]?.total??0; });
+  const modTable = MODS.map(m => {
+    const row = { mod:m, label:MOD_LABELS[m] };
+    IMPACT_CATS.forEach(c => { row[c.id] = lcaR.byCategory[c.id]?.byModule?.[m]??0; });
+    return row;
+  });
+
+  return (
+    <div>
+      <SectionHeader title="Resultados LCA" subtitle="Impactos ambientales por categoría EN 15804+A2 — Módulos A1–D" />
+      <div className="flex overflow-x-auto gap-2 mb-5 pb-1">
+        {IMPACT_CATS.map(c => (
+          <button key={c.id} onClick={()=>setTab(c.id)}
+            className={`flex-shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition-all border ${tab===c.id?'text-white border-transparent':'bg-white border-gray-200 text-gray-600 hover:border-gray-300'}`}
+            style={tab===c.id?{backgroundColor:c.color,borderColor:c.color}:{}}>
+            {c.label}
+          </button>
+        ))}
+      </div>
+      {elements.length===0 ? (
+        <Card className="py-20"><EmptyState icon="barchart" title="Sin datos" subtitle="Añade elementos en el Modelo de Edificio." /></Card>
+      ) : (
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card className="p-4"><p className="text-xs text-gray-500">{cat.name}</p><p className="text-2xl font-bold mt-1" style={{color:cat.color}}>{fmt(catD.total)}</p><p className="text-xs text-gray-400">{cat.unit}</p></Card>
+            <Card className="p-4"><p className="text-xs text-gray-500">Por m² GFA</p><p className="text-xl font-bold text-gray-800 mt-1">{project.area>0?fmt(catD.total/project.area):'—'}</p><p className="text-xs text-gray-400">{cat.unit}/m²</p></Card>
+            <Card className="p-4"><p className="text-xs text-gray-500">A1-A3 (fabricación)</p><p className="text-xl font-bold text-gray-800 mt-1">{fmt(catD.byModule?.A1A3??0)}</p><p className="text-xs text-gray-400">{catD.total!==0?`${Math.round(((catD.byModule?.A1A3??0)/catD.total)*100)}%`:'—'}</p></Card>
+            <Card className="p-4"><p className="text-xs text-gray-500">D (más allá)</p><p className="text-xl font-bold text-emerald-600 mt-1">{fmt(catD.byModule?.D??0)}</p><p className="text-xs text-gray-400">{cat.unit}</p></Card>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <Card className="p-5">
+              <h4 className="font-semibold text-gray-800 mb-3 text-sm">{cat.label} por elemento y módulo</h4>
+              <ResponsiveContainer width="100%" height={260}>
+                <BarChart data={stacked} layout="vertical">
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+                  <XAxis type="number" tick={{fontSize:10}} tickFormatter={v=>fmt(v)} />
+                  <YAxis type="category" dataKey="name" width={130} tick={{fontSize:10}} />
+                  <Tooltip formatter={(v,n)=>[`${fmt(v,2)} ${cat.unit}`, MOD_LABELS[n]||n]} />
+                  <Legend iconSize={8} formatter={v=><span className="text-xs">{MOD_LABELS[v]||v}</span>} />
+                  {MODS.map(m=><Bar key={m} dataKey={m} stackId="a" fill={MOD_COLORS[m]} />)}
+                </BarChart>
+              </ResponsiveContainer>
+            </Card>
+            <Card className="p-5">
+              <h4 className="font-semibold text-gray-800 mb-3 text-sm">Perfil ambiental A1-A3 (normalizado)</h4>
+              <ResponsiveContainer width="100%" height={200}>
+                <RadarChart data={radarN}>
+                  <PolarGrid />
+                  <PolarAngleAxis dataKey="label" tick={{fontSize:10}} />
+                  <PolarRadiusAxis angle={30} domain={[0,100]} tick={{fontSize:9}} />
+                  <Radar dataKey="pct" stroke="#059669" fill="#059669" fillOpacity={0.2} />
+                  <Tooltip formatter={v=>[`${Number(v).toFixed(0)}%`,'Relativo al máx.']} />
+                </RadarChart>
+              </ResponsiveContainer>
+              <h4 className="font-semibold text-gray-800 mb-2 text-sm mt-3">Contribución por elemento</h4>
+              <ResponsiveContainer width="100%" height={130}>
+                <PieChart><Pie data={pie} cx="40%" cy="50%" outerRadius={55} dataKey="value" label={({percent})=>`${(percent*100).toFixed(0)}%`} labelLine={false}>
+                  {pie.map((d,i)=><Cell key={i} fill={d.fill}/>)}
+                </Pie><Tooltip formatter={v=>[`${fmt(v,2)} ${cat.unit}`]} /></PieChart>
+              </ResponsiveContainer>
+            </Card>
+          </div>
+          <Card className="p-5">
+            <h4 className="font-semibold text-gray-800 mb-3 text-sm">Tabla completa de impactos por módulo</h4>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left py-2 pr-4 font-semibold text-gray-600 w-36">Módulo</th>
+                    {IMPACT_CATS.map(c=><th key={c.id} className="text-right py-2 px-2 font-semibold" style={{color:c.color}}>{c.label}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {modTable.map(row=>(
+                    <tr key={row.mod} className="border-b border-gray-50 hover:bg-gray-50">
+                      <td className="py-2 pr-4"><div className="flex items-center gap-2"><div className="w-2 h-2 rounded-full" style={{backgroundColor:MOD_COLORS[row.mod]}}/><span className="font-medium text-gray-700">{row.label}</span></div></td>
+                      {IMPACT_CATS.map(c=><td key={c.id} className={`text-right px-2 py-2 ${row[c.id]<0?'text-emerald-600 font-medium':'text-gray-700'}`}>{fmt(row[c.id],3)}</td>)}
+                    </tr>
+                  ))}
+                  <tr className="border-t-2 bg-gray-50 font-semibold">
+                    <td className="py-2 pr-4 text-gray-900 font-bold">Total ciclo de vida</td>
+                    {IMPACT_CATS.map(c=><td key={c.id} className={`text-right px-2 py-2 font-bold ${totalRow[c.id]<0?'text-emerald-700':'text-gray-900'}`}>{fmt(totalRow[c.id],3)}</td>)}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const CertView = ({ kpis, project, elements, lcaR }) => {
+  const [tab, setTab] = useState('riba');
+  const { gwpPerM2, benchmark } = kpis;
+  const has = elements.length > 0;
+  const bt = BUILDING_TYPES.find(t=>t.id===project.type)||BUILDING_TYPES[0];
+  const ribaRed = benchmark.baseline>0 ? Math.max(0,((benchmark.baseline-gwpPerM2)/benchmark.baseline)*100) : 0;
+  const bScore = Math.min(10, Math.max(0,(ribaRed/100)*10*1.8));
+  const bRating = BREEAM_T.find(t=>(bScore/10)*100>=t.min)||BREEAM_T[BREEAM_T.length-1];
+  const leedPts = ribaRed>=35?5:ribaRed>=25?4:ribaRed>=20?3:ribaRed>=15?2:ribaRed>=10?1:0;
+  const epdsN = new Set(elements.map(e=>e.matId)).size;
+  const leedEpdPts = epdsN>=20?2:epdsN>=10?1:0;
+
+  const ribaList = [
+    { l:'ACV realizado (EN 15804+A2)',             pass:has,                                              info:'Análisis completado con datos EPD' },
+    { l:`GWP/m² ≤ ${benchmark.target2030} (2030)`, pass:gwpPerM2<=benchmark.target2030&&has,             info:`Actual: ${fmt(gwpPerM2,1)} kg CO₂/m²` },
+    { l:`GWP/m² ≤ ${benchmark.target2025} (2025)`, pass:gwpPerM2<=benchmark.target2025&&has,             info:'Objetivo intermedio' },
+    { l:'Reducción vs. referencia ≥ 20%',           pass:ribaRed>=20&&has,                               info:`Actual: ${ribaRed.toFixed(1)}%` },
+    { l:'Módulo D declarado',                        pass:has&&(lcaR.byCategory.gwp?.byModule?.D??0)<0,   info:'Potencial de reciclado incluido' },
+  ];
+
+  return (
+    <div>
+      <SectionHeader title="Certificaciones y Benchmarks" subtitle="Evaluación de cumplimiento frente a estándares internacionales" />
+      <div className="flex gap-2 mb-5">
+        {[['riba','RIBA 2030'],['breeam','BREEAM'],['leed','LEED v4.1']].map(([id,lbl])=>(
+          <button key={id} onClick={()=>setTab(id)}
+            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab===id?'bg-slate-900 text-white':'bg-white border border-gray-200 text-gray-600 hover:border-gray-300'}`}>{lbl}</button>
+        ))}
+      </div>
+
+      {tab==='riba' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div className="lg:col-span-2 space-y-4">
+            <Card className="p-5">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-bold text-gray-900">RIBA 2030 Climate Challenge</h3>
+                <Badge color={gwpPerM2<=benchmark.target2030?'green':gwpPerM2<=benchmark.target2025?'amber':'red'}>
+                  {gwpPerM2<=benchmark.target2030?'Objetivo 2030 ✓':gwpPerM2<=benchmark.target2025?'Objetivo 2025 ✓':gwpPerM2<=benchmark.baseline?'Por encima':'Supera referencia'}
+                </Badge>
+              </div>
+              <div className="space-y-3">
+                {[['Outstanding',benchmark.outstanding,'#059669'],['Objetivo 2030',benchmark.target2030,'#10b981'],['Objetivo 2025',benchmark.target2025,'#f59e0b'],['Línea base',benchmark.baseline,'#ef4444']].map(([lbl,val,color])=>{
+                  const pct = Math.min(100,(val/benchmark.baseline)*100);
+                  const cPct = Math.min(100,(gwpPerM2/benchmark.baseline)*100);
+                  return (
+                    <div key={lbl}>
+                      <div className="flex justify-between text-sm mb-1"><span className="text-gray-600">{lbl}</span><span className="font-medium">{val} kg CO₂-eq/m²</span></div>
+                      <div className="relative h-3 bg-gray-100 rounded-full overflow-hidden">
+                        <div className="h-full rounded-full opacity-30" style={{width:`${pct}%`,backgroundColor:color}} />
+                        {has && <div className="absolute top-0 bottom-0 w-1 rounded" style={{left:`${cPct}%`,backgroundColor:'#1e293b'}} />}
+                      </div>
+                    </div>
+                  );
+                })}
+                {has && <div className="mt-3 pt-3 border-t text-sm font-medium text-gray-700 flex justify-between"><span>Valor actual</span><span className={`font-bold ${gwpPerM2<=benchmark.target2030?'text-emerald-600':'text-amber-600'}`}>{fmt(gwpPerM2,1)} kg CO₂-eq/m²</span></div>}
+              </div>
+            </Card>
+            <Card className="p-5">
+              <h4 className="font-semibold text-gray-800 mb-3">Lista de comprobación RIBA 2030</h4>
+              <div className="space-y-2">
+                {ribaList.map((item,i)=>(
+                  <div key={i} className="flex items-center gap-3 py-2 border-b border-gray-50 last:border-0">
+                    {item.pass ? <Ic n="check" size={16} className="text-emerald-500 flex-shrink-0" /> : <Ic n="warning" size={16} className="text-amber-500 flex-shrink-0" />}
+                    <div className="flex-1"><p className="text-sm font-medium text-gray-700">{item.l}</p><p className="text-xs text-gray-400">{item.info}</p></div>
+                    <Badge color={item.pass?'green':'amber'}>{item.pass?'Cumple':'Revisar'}</Badge>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+          <div className="space-y-4">
+            <Card className="p-5 bg-slate-900 text-white">
+              <p className="text-slate-400 text-xs mb-1">Reducción vs. línea base</p>
+              <p className="text-5xl font-bold text-emerald-400">{ribaRed.toFixed(0)}<span className="text-2xl">%</span></p>
+              <p className="text-slate-300 text-sm mt-2">{bt.name} · {bt.b.baseline} kg/m² base</p>
+              <p className="text-slate-400 text-xs mt-3">Reducción para objetivo 2030: {Math.max(0,gwpPerM2-benchmark.target2030).toFixed(0)} kg CO₂-eq/m²</p>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {tab==='breeam' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <Card className="p-6">
+            <h3 className="font-bold text-gray-900 mb-4">BREEAM NC 2018 — Crédito Mat 01</h3>
+            <div className="flex items-center gap-6 mb-5">
+              <div className="relative w-28 h-28">
+                <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
+                  <circle cx="50" cy="50" r="40" fill="none" stroke="#e5e7eb" strokeWidth="12" />
+                  <circle cx="50" cy="50" r="40" fill="none" stroke={bRating.color} strokeWidth="12"
+                    strokeDasharray={`${(bScore/10)*251.3} 251.3`} strokeLinecap="round" />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="text-2xl font-bold" style={{color:bRating.color}}>{bScore.toFixed(1)}</span>
+                  <span className="text-xs text-gray-400">/ 10</span>
+                </div>
+              </div>
+              <div><p className="text-gray-500 text-sm">Clasificación estimada</p><p className="text-2xl font-bold mt-1" style={{color:bRating.color}}>{bRating.level}</p><p className="text-sm text-gray-500 mt-1">Mat 01 Env. Impact</p></div>
+            </div>
+            <div className="space-y-1.5">
+              {BREEAM_T.map(t=>(
+                <div key={t.level} className={`flex justify-between items-center px-3 py-2 rounded-lg text-sm ${bRating.level===t.level?'font-bold ring-2 ring-offset-1':'text-gray-600'}`}
+                  style={bRating.level===t.level?{backgroundColor:t.bg,color:t.color,ringColor:t.color}:{}}>
+                  <span>{t.level}</span><span className="text-gray-400">≥ {t.min}%</span>
+                </div>
+              ))}
+            </div>
+          </Card>
+          <Card className="p-6">
+            <h3 className="font-bold text-gray-900 mb-4">Criterios evaluados</h3>
+            <div className="space-y-3">
+              {[
+                { l:'ACV del edificio realizado',           pass:has,                                   pts:3, n:'LCA completo con EN 15804' },
+                { l:'EPDs para ≥80% de materiales',         pass:epdsN>=5&&has,                         pts:2, n:`${epdsN} EPDs disponibles` },
+                { l:'GWP dentro del objetivo de referencia',pass:gwpPerM2<=benchmark.target2025&&has,   pts:2, n:`${fmt(gwpPerM2,1)} kg CO₂-eq/m²` },
+                { l:'Aprovisionamiento responsable',         pass:false,                                 pts:2, n:'Requiere certificación FSC/PEFC' },
+                { l:'Módulo D declarado',                    pass:has&&(lcaR.byCategory.gwp?.byModule?.D??0)<0, pts:1, n:'Datos de reciclado incluidos' },
+              ].map((c,i)=>(
+                <div key={i} className="flex gap-3 items-start py-2 border-b border-gray-50 last:border-0">
+                  {c.pass?<Ic n="check" size={15} className="text-emerald-500 mt-0.5 flex-shrink-0"/>:<Ic n="warning" size={15} className="text-amber-500 mt-0.5 flex-shrink-0"/>}
+                  <div className="flex-1">
+                    <div className="flex justify-between"><p className="text-sm font-medium text-gray-700">{c.l}</p><Badge color={c.pass?'green':'gray'}>{c.pass?c.pts:0}/{c.pts}pts</Badge></div>
+                    <p className="text-xs text-gray-400 mt-0.5">{c.n}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {tab==='leed' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div className="lg:col-span-2 space-y-4">
+            <Card className="p-6">
+              <h3 className="font-bold text-gray-900 mb-4">LEED v4.1 BD+C — Créditos Materiales y Recursos</h3>
+              <div className="space-y-4">
+                {[
+                  { id:'MRc1', n:'Building Life-Cycle Impact Reduction', max:5, earn:leedPts, note:`Reducción GWP: ${ribaRed.toFixed(0)}%. Escala: 1pt≥10%, 2pt≥15%, 3pt≥20%, 4pt≥25%, 5pt≥35%` },
+                  { id:'MRc2', n:'Building Product Disclosure – EPDs',    max:2, earn:leedEpdPts, note:`${epdsN} materiales con EPD. 1pt≥10, 2pt≥20` },
+                  { id:'MRc4', n:'Material Ingredients',                  max:2, earn:epdsN>=5&&has?1:0, note:'Estimación basada en EPDs disponibles.' },
+                  { id:'INc1', n:'Innovación — ACV detallado',            max:1, earn:gwpPerM2<=benchmark.target2030&&has?1:0, note:'Crédito innovación por superar objetivo 2030' },
+                ].map(c=>(
+                  <div key={c.id} className="border border-gray-200 rounded-lg p-4">
+                    <div className="flex justify-between items-start mb-2">
+                      <div><span className="text-xs font-bold text-gray-400 uppercase">{c.id}</span><p className="font-semibold text-gray-800 text-sm">{c.n}</p></div>
+                      <div className="text-right"><span className={`text-2xl font-bold ${c.earn>0?'text-emerald-600':'text-gray-300'}`}>{c.earn}</span><span className="text-sm text-gray-400">/{c.max}</span></div>
+                    </div>
+                    <div className="w-full bg-gray-100 rounded-full h-2 mb-2">
+                      <div className="h-2 rounded-full bg-emerald-500" style={{width:`${(c.earn/c.max)*100}%`}} />
+                    </div>
+                    <p className="text-xs text-gray-400">{c.note}</p>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+          <div>
+            <Card className="p-6 bg-slate-900 text-white sticky top-6">
+              <p className="text-slate-400 text-xs uppercase tracking-wide mb-1">Puntos LEED estimados</p>
+              <p className="text-6xl font-bold text-emerald-400">{leedPts+leedEpdPts+(epdsN>=5&&has?1:0)+(gwpPerM2<=benchmark.target2030&&has?1:0)}</p>
+              <p className="text-slate-300 mt-1">de 10 posibles (MR + IN)</p>
+              <div className="mt-5 space-y-2 text-sm">
+                {[['MRc1 (ACV)',leedPts],['MRc2 (EPDs)',leedEpdPts],['MRc4 (Ingredientes)',epdsN>=5&&has?1:0],['INc1 (Innovación)',gwpPerM2<=benchmark.target2030&&has?1:0]].map(([l,v])=>(
+                  <div key={l} className="flex justify-between border-b border-slate-700 pb-2"><span className="text-slate-400">{l}</span><span className="font-semibold">{v} pts</span></div>
+                ))}
+              </div>
+              <p className="text-xs text-slate-400 mt-4"><Ic n="info" size={12} className="inline mr-1" />Estimación orientativa. Requiere verificación oficial.</p>
+            </Card>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const InformeView = ({ project, kpis, lcaR, elements, apiKey, onOpenSettings }) => {
+  const [report, setReport] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [incMods, setIncMods] = useState(true);
+  const [incRecs, setIncRecs] = useState(true);
+  const { gwpTotal, gwpPerM2, adpfTotal, benchmark } = kpis;
+  const bt = BUILDING_TYPES.find(t=>t.id===project.type)?.name||project.type;
+
+  const topMats = [...elements].map(el => {
+    const mat = MATERIALS.find(m=>m.id===el.matId);
+    const gwp = MODS.reduce((s,m)=>s+(mat?.impacts?.gwp?.[m]??0)*el.qty,0);
+    return { name:el.name, mat:mat?.name, gwp };
+  }).sort((a,b)=>Math.abs(b.gwp)-Math.abs(a.gwp)).slice(0,5);
+
+  const modShare = MODS.map(m => {
+    const v = lcaR.byCategory.gwp?.byModule?.[m]??0;
+    return { m:MOD_LABELS[m], pct: gwpTotal!==0?((v/gwpTotal)*100).toFixed(1):'0' };
+  });
+
+  const generate = async () => {
+    setLoading(true); setReport('');
+    const prompt = `Eres un consultor senior de sostenibilidad y ACV para edificación. Redacta un informe profesional de ACV para:
+
+PROYECTO: ${project.name} · ${bt} · ${project.area.toLocaleString()} m² GFA · ${project.lifespan} años · ${project.location||'Sin ubicación'}
+
+RESULTADOS PRINCIPALES:
+- GWP Total: ${fmt(gwpTotal,0)} kg CO₂-eq
+- GWP por m²: ${fmt(gwpPerM2,1)} kg CO₂-eq/m²
+- Energía no renovable (ADPf): ${fmt(adpfTotal,0)} MJ
+- Elementos: ${elements.length} (${new Set(elements.map(e=>e.matId)).size} materiales)
+
+BENCHMARKS RIBA 2030 (${bt}):
+- Outstanding: ≤${benchmark.outstanding} → ${gwpPerM2<=benchmark.outstanding?'✅':'❌'}
+- Objetivo 2030: ≤${benchmark.target2030} → ${gwpPerM2<=benchmark.target2030?'✅':'❌'}
+- Objetivo 2025: ≤${benchmark.target2025} → ${gwpPerM2<=benchmark.target2025?'✅':'❌'}
+- Línea base: ≤${benchmark.baseline} → ${gwpPerM2<=benchmark.baseline?'✅ Por debajo':'❌ Supera'}
+
+${incMods?`DESGLOSE POR MÓDULO (GWP):\n${modShare.map(m=>`- ${m.m}: ${m.pct}%`).join('\n')}`:``}
+
+TOP 5 ELEMENTOS POR GWP:
+${topMats.map((m,i)=>`${i+1}. ${m.name} (${m.mat}): ${fmt(m.gwp,0)} kg CO₂-eq`).join('\n')}
+
+Estructura el informe así:
+# Informe ACV — ${project.name}
+## 1. Resumen Ejecutivo
+## 2. Metodología y Alcance (EN 15804+A2, módulos A1-D)
+## 3. Resultados por Categoría de Impacto
+${incMods?'## 4. Análisis por Módulo de Ciclo de Vida\n':''}## 5. Comparativa con Benchmarks RIBA 2030
+## 6. Evaluación de Certificaciones (LEED y BREEAM)
+${incRecs?'## 7. Recomendaciones de Mejora (5 acciones específicas y cuantificadas)\n':''}## 8. Conclusiones
+
+Usa Markdown con **negritas** para datos clave. Tono profesional. En español.`;
+
+    const result = await callGemini(prompt, apiKey);
+    setReport(result); setLoading(false);
+  };
+
+  const download = () => {
+    const blob = new Blob([report], { type:'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `ACV-${project.name.replace(/\s+/g,'_')}.md`; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div>
+      <SectionHeader title="Informe ACV con IA" subtitle="Genera un informe profesional completo con análisis, benchmarks y recomendaciones" />
+      {!apiKey && (
+        <div className="mb-5 p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
+          <Ic n="key" size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-medium text-amber-800">Necesitas configurar tu API Key de Gemini</p>
+            <p className="text-xs text-amber-700 mt-0.5">Es gratuita en <strong>aistudio.google.com</strong>. </p>
+          </div>
+          <button onClick={onOpenSettings} className="ml-auto flex-shrink-0 px-3 py-1.5 bg-amber-600 text-white rounded-lg text-xs font-medium hover:bg-amber-700">Configurar</button>
+        </div>
+      )}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
+        <div className="space-y-4">
+          <Card className="p-5">
+            <h3 className="font-semibold text-gray-800 mb-3">Configuración</h3>
+            <div className="space-y-3">
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" checked={incMods} onChange={e=>setIncMods(e.target.checked)} className="mt-0.5 accent-emerald-600" />
+                <div><p className="text-sm font-medium text-gray-700">Desglose por módulo</p><p className="text-xs text-gray-400">A1-A3, C, D</p></div>
+              </label>
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" checked={incRecs} onChange={e=>setIncRecs(e.target.checked)} className="mt-0.5 accent-emerald-600" />
+                <div><p className="text-sm font-medium text-gray-700">Recomendaciones</p><p className="text-xs text-gray-400">5 acciones con reducción estimada</p></div>
+              </label>
+            </div>
+            <button onClick={generate} disabled={loading||elements.length===0||!apiKey}
+              className="w-full mt-4 py-2.5 flex items-center justify-center gap-2 bg-emerald-600 text-white rounded-lg text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed">
+              {loading ? <><Ic n="cpu" size={14} className="spin" /> Generando…</> : <><Ic n="sparkles" size={14} /> Generar Informe</>}
+            </button>
+            {elements.length===0 && <p className="text-xs text-amber-600 mt-2 text-center">Añade elementos primero</p>}
+          </Card>
+          <Card className="p-5 bg-slate-50">
+            <h4 className="font-semibold text-gray-700 mb-3 text-sm">Datos del informe</h4>
+            <div className="space-y-2 text-xs text-gray-600">
+              <div className="flex justify-between"><span>Proyecto</span><span className="font-medium">{project.name}</span></div>
+              <div className="flex justify-between"><span>GWP/m²</span><span className="font-medium">{fmt(gwpPerM2,1)} kg CO₂-eq</span></div>
+              <div className="flex justify-between"><span>Elementos</span><span className="font-medium">{elements.length}</span></div>
+            </div>
+          </Card>
+          {report && (
+            <button onClick={download} className="w-full py-2 flex items-center justify-center gap-2 border border-gray-300 rounded-lg text-sm text-gray-600 hover:bg-gray-50">
+              <Ic n="download" size={14} /> Descargar .md
+            </button>
+          )}
+        </div>
+        <div className="lg:col-span-3">
+          <Card className="p-6 min-h-96">
+            {loading && (
+              <div className="flex flex-col items-center justify-center py-20">
+                <Ic n="cpu" size={40} className="text-emerald-500 spin mb-4" />
+                <p className="text-gray-600 font-medium">Generando informe con IA…</p>
+                <p className="text-sm text-gray-400 mt-1">Esto puede tardar 15-30 segundos</p>
+              </div>
+            )}
+            {!loading && report && (
+              <div className="prose text-sm" dangerouslySetInnerHTML={{ __html: renderMd(report) }} />
+            )}
+            {!loading && !report && (
+              <EmptyState icon="file" title="El informe aparecerá aquí" subtitle="Configura las opciones y haz clic en Generar Informe para que la IA analice todos los datos del proyecto." />
+            )}
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─── Main App ─────────────────────────────────────────────────────────────────
+const NAV = [
+  { id:'dashboard',  label:'Dashboard',         icon:'dashboard'  },
+  { id:'proyecto',   label:'Proyecto',           icon:'building'   },
+  { id:'biblioteca', label:'Materiales',         icon:'database'   },
+  { id:'modelo',     label:'Modelo de edificio', icon:'layers'     },
+  { id:'resultados', label:'Resultados LCA',     icon:'barchart'   },
+  { id:'certs',      label:'Certificaciones',    icon:'award'      },
+  { id:'informe',    label:'Informe IA',         icon:'sparkles'   },
+];
+
+const App = () => {
+  const [view, setView] = useState('dashboard');
+  const [project, setProject] = useState({ name:'Nuevo Proyecto LCA', type:'residential', area:1000, lifespan:60, location:'', stories:4 });
+  const [elements, setElements] = useState([]);
+  const [toast, setToast] = useState(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem('gemini_key')||'');
+
+  const saveKey = (key) => { setApiKey(key); localStorage.setItem('gemini_key',key); setShowSettings(false); showToast('API Key guardada','success'); };
+  const showToast = (msg, type='info') => { setToast({msg,type}); setTimeout(()=>setToast(null),3000); };
+
+  const loadSample = () => { setProject(SAMPLE.project); setElements(SAMPLE.elements); setView('dashboard'); showToast('Proyecto de ejemplo cargado','success'); };
+  const addEl    = el => { setElements(p=>[...p,el]); showToast('Elemento añadido','success'); };
+  const editEl   = el => { setElements(p=>p.map(e=>e.id===el.id?el:e)); showToast('Guardado','info'); };
+  const delEl    = id => { setElements(p=>p.filter(e=>e.id!==id)); showToast('Eliminado','info'); };
+
+  const lcaR = useMemo(()=>{
+    const byCategory = {};
+    IMPACT_CATS.forEach(c => { byCategory[c.id] = { total:0, byModule:Object.fromEntries(MODS.map(m=>[m,0])) }; });
+    const byElement = elements.map(el => {
+      const mat = MATERIALS.find(m=>m.id===el.matId);
+      const impacts = {};
+      IMPACT_CATS.forEach(c => {
+        impacts[c.id] = {};
+        MODS.forEach(m => {
+          const v = (mat?.impacts?.[c.id]?.[m]??0)*el.qty;
+          impacts[c.id][m] = v;
+          byCategory[c.id].total += v;
+          byCategory[c.id].byModule[m] += v;
+        });
+      });
+      return { ...el, impacts };
+    });
+    const perM2 = {};
+    IMPACT_CATS.forEach(c => { perM2[c.id] = project.area>0?byCategory[c.id].total/project.area:0; });
+    return { byCategory, byElement, perM2 };
+  }, [elements, project.area]);
+
+  const kpis = useMemo(()=>{
+    const bt = BUILDING_TYPES.find(t=>t.id===project.type)||BUILDING_TYPES[0];
+    return {
+      gwpTotal: lcaR.byCategory.gwp?.total??0,
+      gwpPerM2: lcaR.perM2.gwp??0,
+      adpfTotal: lcaR.byCategory.adpf?.total??0,
+      benchmark: bt.b,
+    };
+  }, [lcaR, project.type]);
+
+  const renderView = () => {
+    switch(view){
+      case 'dashboard':  return <DashboardView project={project} kpis={kpis} lcaR={lcaR} elements={elements} setView={setView} />;
+      case 'proyecto':   return <ProyectoView project={project} setProject={setProject} onLoadSample={loadSample} />;
+      case 'biblioteca': return <BibliotecaView />;
+      case 'modelo':     return <ModeloView elements={elements} onAdd={addEl} onEdit={editEl} onDelete={delEl} />;
+      case 'resultados': return <ResultadosView lcaR={lcaR} project={project} elements={elements} />;
+      case 'certs':      return <CertView kpis={kpis} project={project} elements={elements} lcaR={lcaR} />;
+      case 'informe':    return <InformeView project={project} kpis={kpis} lcaR={lcaR} elements={elements} apiKey={apiKey} onOpenSettings={()=>setShowSettings(true)} />;
+      default: return null;
+    }
+  };
+
+  return (
+    <div style={{ display:'flex', height:'100vh', overflow:'hidden' }}>
+      {/* Sidebar */}
+      <aside style={{ width:220, background:'#0f172a', display:'flex', flexDirection:'column', flexShrink:0 }}>
+        <div style={{ padding:'20px 20px 16px', borderBottom:'1px solid #1e293b' }}>
+          <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+            <div style={{ width:30, height:30, background:'#10b981', borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center' }}>
+              <Ic n="leaf" size={16} style={{ color:'white' }} />
+            </div>
+            <div>
+              <p style={{ color:'white', fontWeight:700, fontSize:14, margin:0 }}>LCA Studio</p>
+              <p style={{ color:'#64748b', fontSize:11, margin:0 }}>Análisis de ciclo de vida</p>
+            </div>
+          </div>
+        </div>
+        <nav style={{ flex:1, padding:12, overflowY:'auto' }}>
+          {NAV.map(({id,label,icon})=>(
+            <button key={id} onClick={()=>setView(id)}
+              style={{
+                width:'100%', display:'flex', alignItems:'center', gap:12, padding:'9px 12px', borderRadius:8,
+                border:'none', cursor:'pointer', marginBottom:2, fontSize:13, fontWeight:500,
+                background: view===id?'#10b981':'transparent',
+                color: view===id?'white':'#94a3b8',
+                textAlign:'left', transition:'all 0.15s',
+              }}
+              onMouseEnter={e=>{ if(view!==id){e.currentTarget.style.background='#1e293b'; e.currentTarget.style.color='white';} }}
+              onMouseLeave={e=>{ if(view!==id){e.currentTarget.style.background='transparent'; e.currentTarget.style.color='#94a3b8';} }}>
+              <Ic n={icon} size={15} />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div style={{ padding:12, borderTop:'1px solid #1e293b' }}>
+          <div style={{ padding:'8px 12px', marginBottom:8 }}>
+            <p style={{ color:'#cbd5e1', fontSize:12, fontWeight:600, margin:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{project.name}</p>
+            <p style={{ color:'#475569', fontSize:11, margin:'2px 0 0' }}>{project.area.toLocaleString()} m² · {elements.length} elementos</p>
+            {kpis.gwpTotal>0 && <p style={{ color:'#34d399', fontSize:11, margin:'2px 0 0', fontWeight:600 }}>{fmt(kpis.gwpPerM2,1)} kg CO₂/m²</p>}
+          </div>
+          <button onClick={()=>setShowSettings(true)}
+            style={{ width:'100%', display:'flex', alignItems:'center', gap:8, padding:'7px 12px', background:'transparent', border:'1px solid #1e293b', borderRadius:8, color:'#64748b', cursor:'pointer', fontSize:12 }}
+            onMouseEnter={e=>{e.currentTarget.style.borderColor='#475569'; e.currentTarget.style.color='#94a3b8';}}
+            onMouseLeave={e=>{e.currentTarget.style.borderColor='#1e293b'; e.currentTarget.style.color='#64748b';}}>
+            <Ic n="key" size={13} />
+            {apiKey ? 'API Key configurada ✓' : 'Configurar API Key'}
+          </button>
+        </div>
+      </aside>
+
+      {/* Main */}
+      <main style={{ flex:1, overflowY:'auto', padding:'32px 40px' }}>
+        {renderView()}
+      </main>
+
+      {/* Toast */}
+      {toast && (
+        <div style={{
+          position:'fixed', bottom:20, right:20, zIndex:100,
+          display:'flex', alignItems:'center', gap:8, padding:'10px 16px',
+          borderRadius:12, boxShadow:'0 4px 20px rgba(0,0,0,.2)', fontSize:13, fontWeight:500,
+          background: toast.type==='success'?'#10b981':toast.type==='error'?'#ef4444':'#334155',
+          color:'white',
+        }}>
+          <Ic n={toast.type==='success'?'check':'info'} size={15} />
+          {toast.msg}
+        </div>
+      )}
+
+      {showSettings && <SettingsModal apiKey={apiKey} onSave={saveKey} onClose={()=>setShowSettings(false)} />}
+    </div>
+  );
+};
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

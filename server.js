@@ -14,7 +14,7 @@ app.post('/api/gemini', async (req, res) => {
     return res.status(400).json({ error: 'prompt requerido' });
   }
 
-  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
   const payload = {
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
   };
@@ -37,6 +37,11 @@ app.post('/api/gemini', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+// ── Serve standalone HTML ─────────────────────────────────────────────────────
+app.get('/standalone', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'lca-studio.html'));
 });
 
 // ── Serve React build ─────────────────────────────────────────────────────────
